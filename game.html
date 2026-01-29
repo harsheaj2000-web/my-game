@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Speed Dodge Pro By Mr.H🔥</title>
+    <style>
+        body { 
+            margin: 0; background: #1a1a1a; 
+            display: flex; flex-direction: column; 
+            justify-content: center; align-items: center; 
+            height: 100vh; overflow: hidden; 
+            font-family: 'Segoe UI', sans-serif; 
+        }
+        canvas { 
+            border: 4px solid #333; background: #000; 
+            max-width: 95vw; max-height: 70vh; 
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            touch-action: none; 
+        }
+        #pauseBtn {
+            margin-bottom: 10px; padding: 12px 25px;
+            font-size: 16px; background: #ffcc00;
+            border: none; border-radius: 8px;
+            font-weight: bold; cursor: pointer;
+        }
+        #gameOverPopup {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            justify-content: center; align-items: center;
+            z-index: 100;
+        }
+        .popup-content {
+            background: #fff; padding: 40px;
+            border-radius: 20px; text-align: center; color: #333;
+        }
+        #tryAgainBtn {
+            margin-top: 15px; padding: 12px 30px;
+            font-size: 18px; background: #00ffcc;
+            border: none; border-radius: 8px;
+            font-weight: bold; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <button id="pauseBtn">Pause Game</button>
+    <canvas id="gameCanvas" width="600" height="400"></canvas>
+
+    <div id="gameOverPopup">
+        <div class="popup-content">
+            <h1>GAME OVER</h1>
+            <p>Score: <span id="finalScore">0</span></p>
+            <p style="color: #666; font-size: 14px;">Best: <span id="highScoreText">0</span></p>
+            <button id="tryAgainBtn">Try Again</button>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const gameOverPopup = document.getElementById("gameOverPopup");
+    const finalScoreDisplay = document.getElementById("finalScore");
+    const highScoreDisplay = document.getElementById("highScoreText");
+    const tryAgainBtn = document.getElementById("tryAgainBtn");
+
+    let isPaused = false;
+    let score = 0;
+    let moveDirection = null; 
+    let keys = {};
+    let savedBest = localStorage.getItem("speedDodgeBest") || 0;
+
+    const player = { x: 50, y: 185, size: 30, color: "#00ffcc", speed: 7 };
+    const enemy = { x: 600, y: 200, size: 30, color: "#ff4444", speed: 4 };
+
+    window.addEventListener("keydown", e => keys[e.code] = true);
+    window.addEventListener("keyup", e => keys[e.code] = false);
+
+    canvas.addEventListener("touchstart", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const touchY = e.touches.clientY - rect.top;
+        moveDirection = (touchY < canvas.height / 2) ? "up" : "down";
+        e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener("touchend", () => moveDirection = null);
+
+    pauseBtn.addEventListener("click", () => {
+        if (gameOverPopup.style.display === "flex") return;
+        isPaused = !isPaused;
+        pauseBtn.innerText = isPaused ? "Resume" : "Pause Game";
+    });
+
+    tryAgainBtn.addEventListener("click", () => {
+        gameOverPopup.style.display = "none";
+        resetGame();
+        isPaused = false;
+    });
+
+    function resetGame() {
+        player.y = 185;
+        enemy.x = canvas.width;
+        enemy.y = Math.random() * (canvas.height - enemy.size);
+        enemy.speed = 4; 
+        score = 0;
+    }
+
+    function update() {
+        if (isPaused) return;
+
+        if (keys["ArrowUp"] || moveDirection === "up") {
+            if (player.y > 0) player.y -= player.speed;
+        }
+        if (keys["ArrowDown"] || moveDirection === "down") {
+            if (player.y < canvas.height - player.size) player.y += player.speed;
+        }
+
+        enemy.x -= enemy.speed;
+        if (enemy.x < -enemy.size) {
+            enemy.x = canvas.width;
+            enemy.y = Math.random() * (canvas.height - enemy.size);
+            score++;
+            enemy.speed += 0.4; // Speed still increases in background
+        }
+
+        if (player.x < enemy.x + enemy.size &&
+            player.x + player.size > enemy.x &&
+            player.y < enemy.y + enemy.size &&
+            player.y + player.size > enemy.y) {
+            
+            isPaused = true;
+            if (score > savedBest) {
+                savedBest = score;
+                localStorage.setItem("speedDodgeBest", savedBest);
+            }
+            finalScoreDisplay.innerText = score;
+            highScoreDisplay.innerText = savedBest;
+            gameOverPopup.style.display = "flex";
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = player.color;
+        ctx.shadowBlur = 15; ctx.shadowColor = player.color;
+        ctx.fillRect(player.x, player.y, player.size, player.size);
+
+        ctx.fillStyle = enemy.color;
+        ctx.shadowColor = enemy.color;
+        ctx.fillRect(enemy.x, enemy.y, enemy.size, enemy.size);
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "white";
+        ctx.font = "bold 20px Arial";
+        ctx.fillText(`SCORE: ${score}`, 20, 35); // Speed text removed from here
+
+        if (isPaused && gameOverPopup.style.display !== "flex") {
+            ctx.fillStyle = "rgba(0,0,0,0.6)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "white"; ctx.textAlign = "center";
+            ctx.font = "30px Arial";
+            ctx.fillText("PAUSED", canvas.width/2, canvas.height/2);
+            ctx.textAlign = "start";
+        }
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+    loop();
+</script>
+</body>
+</html>
